@@ -1,0 +1,10 @@
+@media (max-width: 767px) {
+    .container .row {
+      flex-direction: column;
+    }
+  }
+  
+  /* Add spacing between list items */
+  .list-group-item + .list-group-item {
+    margin-top: 5px;
+  }

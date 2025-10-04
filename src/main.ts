@@ -4,3 +4,15 @@ import { App } from './app/app';
 
 bootstrapApplication(App, appConfig)
   .catch((err) => console.error(err));
+
+// import { ApplicationConfig } from '@angular/core';
+
+// import { provideHttpClient } from '@angular/common/http';
+
+// export const appConfig: ApplicationConfig = {
+//   providers: [
+    
+//     provideHttpClient()   // <-- Add this
+//   ],
+// };
+

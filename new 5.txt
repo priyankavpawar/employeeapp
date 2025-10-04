@@ -1,0 +1,348 @@
+CREATE DATABASE employee_db;
+USE employee_db;
+
+CREATE TABLE employees (
+  id INT AUTO_INCREMENT PRIMARY KEY,
+  first_name VARCHAR(100),
+  last_name VARCHAR(100),
+  email VARCHAR(200),
+  phone VARCHAR(50)
+);
+
+mkdir employee-backend
+cd employee-backend
+npm init -y
+npm install express mysql2 cors body-parser
+
+const express = require('express');
+const mysql = require('mysql2');
+const cors = require('cors');
+const bodyParser = require('body-parser');
+
+const app = express();
+const port = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(bodyParser.json());
+
+// MySQL connection pool
+const pool = mysql.createPool({
+  host: 'localhost',
+  user: 'your_mysql_user',
+  password: 'your_mysql_password',
+  database: 'employee_db',
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
+});
+
+// Utility to run queries with Promise
+function query(sql, params) {
+  return new Promise((resolve, reject) => {
+    pool.execute(sql, params, (err, results) => {
+      if (err) reject(err);
+      else resolve(results);
+    });
+  });
+}
+
+// API endpoints
+
+// Get all employees
+app.get('/api/employees', async (req, res) => {
+  try {
+    const rows = await query('SELECT * FROM employees', []);
+    res.json(rows);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server error');
+  }
+});
+
+// Get one employee by id
+app.get('/api/employees/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    const rows = await query('SELECT * FROM employees WHERE id = ?', [id]);
+    if (rows.length === 0) return res.status(404).send('Not found');
+    res.json(rows[0]);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server error');
+  }
+});
+
+// Create employee
+app.post('/api/employees', async (req, res) => {
+  try {
+    const { first_name, last_name, email, phone } = req.body;
+    const result = await query(
+      'INSERT INTO employees (first_name, last_name, email, phone) VALUES (?, ?, ?, ?)',
+      [first_name, last_name, email, phone]
+    );
+    const insertedId = result.insertId;
+    res.status(201).json({ id: insertedId });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server error');
+  }
+});
+
+// Update employee
+app.put('/api/employees/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { first_name, last_name, email, phone } = req.body;
+    await query(
+      'UPDATE employees SET first_name = ?, last_name = ?, email = ?, phone = ? WHERE id = ?',
+      [first_name, last_name, email, phone, id]
+    );
+    res.json({ message: 'Updated' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server error');
+  }
+});
+
+// Delete employee
+app.delete('/api/employees/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    await query('DELETE FROM employees WHERE id = ?', [id]);
+    res.json({ message: 'Deleted' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send('Server error');
+  }
+});
+
+app.listen(port, () => {
+  console.log(`Server running on http://localhost:${port}`);
+});
+
+
+node index.js
+
+npm install -g @angular/cli
+
+ng new employee-app
+cd employee-app
+npm install bootstrap
+
+ANGULAR>JSON
+"styles": [
+  "node_modules/bootstrap/dist/css/bootstrap.min.css",
+  "src/styles.css"
+],
+
+export interface Employee {
+  id?: number;
+  first_name: string;
+  last_name: string;
+  email: string;
+  phone: string;
+}
+
+ng generate service services/employee
+
+// src/app/services/employee.service.ts
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { Employee } from '../models/employee';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class EmployeeService {
+  private apiUrl = 'http://localhost:3000/api/employees';
+
+  constructor(private http: HttpClient) {}
+
+  getAll(): Observable<Employee[]> {
+    return this.http.get<Employee[]>(this.apiUrl);
+  }
+
+  get(id: number): Observable<Employee> {
+    return this.http.get<Employee>(`${this.apiUrl}/${id}`);
+  }
+
+  create(emp: Employee): Observable<any> {
+    return this.http.post(this.apiUrl, emp);
+  }
+
+  update(id: number, emp: Employee): Observable<any> {
+    return this.http.put(`${this.apiUrl}/${id}`, emp);
+  }
+
+  delete(id: number): Observable<any> {
+    return this.http.delete(`${this.apiUrl}/${id}`);
+  }
+}
+
+import { HttpClientModule } from '@angular/common/http';
+
+@NgModule({
+  declarations: [ … ],
+  imports: [
+    BrowserModule,
+    HttpClientModule,
+    FormsModule,          // for ngModel binding if using template forms
+    ReactiveFormsModule   // if you prefer reactive forms
+  ],
+  providers: [],
+  bootstrap: [AppComponent]
+})
+export class AppModule { }
+
+// src/app/app.component.ts
+import { Component, OnInit } from '@angular/core';
+import { EmployeeService } from './services/employee.service';
+import { Employee } from './models/employee';
+
+@Component({
+  selector: 'app-root',
+  templateUrl: './app.component.html',
+  styleUrls: ['./app.component.css']
+})
+export class AppComponent implements OnInit {
+  employees: Employee[] = [];
+  selectedEmp: Employee = { first_name: '', last_name: '', email: '', phone: '' };
+  isEditMode = false;
+
+  constructor(private empService: EmployeeService) {}
+
+  ngOnInit(): void {
+    this.loadEmployees();
+  }
+
+  loadEmployees(): void {
+    this.empService.getAll().subscribe(data => {
+      this.employees = data;
+    });
+  }
+
+  onSelect(emp: Employee): void {
+    this.selectedEmp = { ...emp };
+    this.isEditMode = true;
+  }
+
+  onNew(): void {
+    this.selectedEmp = { first_name: '', last_name: '', email: '', phone: '' };
+    this.isEditMode = false;
+  }
+
+  onSave(): void {
+    if (this.isEditMode && this.selectedEmp.id) {
+      this.empService.update(this.selectedEmp.id, this.selectedEmp).subscribe(() => {
+        this.loadEmployees();
+      });
+    } else {
+      this.empService.create(this.selectedEmp).subscribe(() => {
+        this.loadEmployees();
+      });
+    }
+    this.onNew();
+  }
+
+  onDelete(emp: Employee): void {
+    if (!emp.id) return;
+    if (confirm('Are you sure to delete?')) {
+      this.empService.delete(emp.id).subscribe(() => {
+        this.loadEmployees();
+      });
+    }
+  }
+}
+
+
+<!-- src/app/app.component.html -->
+
+<div class="container mt-4">
+  <div class="row">
+    <!-- Employee List -->
+    <div class="col-md-6">
+      <h3>Employees</h3>
+      <button class="btn btn-primary mb-2" (click)="onNew()">New Employee</button>
+      <ul class="list-group">
+        <li
+          class="list-group-item d-flex justify-content-between align-items-center"
+          *ngFor="let emp of employees"
+        >
+          <div (click)="onSelect(emp)" style="cursor: pointer;">
+            {{ emp.first_name }} {{ emp.last_name }}
+          </div>
+          <button class="btn btn-danger btn-sm" (click)="onDelete(emp)">
+            Delete
+          </button>
+        </li>
+      </ul>
+    </div>
+
+    <!-- Employee Form -->
+    <div class="col-md-6">
+      <h3>{{ isEditMode ? 'Edit' : 'Add' }} Employee</h3>
+      <form (ngSubmit)="onSave()" #empForm="ngForm">
+        <div class="mb-3">
+          <label class="form-label">First Name</label>
+          <input
+            name="first_name"
+            class="form-control"
+            [(ngModel)]="selectedEmp.first_name"
+            required
+          />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Last Name</label>
+          <input
+            name="last_name"
+            class="form-control"
+            [(ngModel)]="selectedEmp.last_name"
+            required
+          />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Email</label>
+          <input
+            name="email"
+            class="form-control"
+            [(ngModel)]="selectedEmp.email"
+            type="email"
+            required
+          />
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Phone</label>
+          <input
+            name="phone"
+            class="form-control"
+            [(ngModel)]="selectedEmp.phone"
+          />
+        </div>
+        <button type="submit" class="btn btn-success" [disabled]="empForm.invalid">
+          Save
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+
+/* src/app/app.component.css */
+
+@media (max-width: 767px) {
+  .container .row {
+    flex-direction: column;
+  }
+}
+
+/* Add spacing between list items */
+.list-group-item + .list-group-item {
+  margin-top: 5px;
+}
+
+cd employee-backend
+node index.js
+
+cd employee-app
+ng serve
