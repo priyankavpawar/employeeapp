@@ -43,7 +43,7 @@ import { EmployeeModel } from '../models/employee';
 
 @Injectable({ providedIn: 'root' })
 export class Employee {
-  private apiUrl = 'http://localhost:3000/api/employees';  // ✅ your backend
+  private apiUrl = 'http://localhost:3000/api/employees'; 
 
   constructor(private http: HttpClient) {}
 
